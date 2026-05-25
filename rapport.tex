@@ -72,20 +72,109 @@
 
 \section{Introduction}
 
+Ce compte rendu présente les travaux réalisés lors de l'activité 4 du cours de Sûreté de Fonctionnement. L'objectif était de découvrir Frama-C et son plugin EVA, qui permettent d'analyser des programmes en langage C. Au cours de cette activité, nous avons d'abord appris à utiliser l'outil sur des exemples simples, puis nous avons recherché des erreurs dans différents programmes. Enfin, nous avons utilisé Frama-C pour vérifier le bon fonctionnement d'une implémentation de la fonction de hachage Skein-256.
+
+% --------------------------------------------------------------
+%                     Activité 4
+% --------------------------------------------------------------
+\pagebreak
+\section{Activité 4 - découverte de Frama-C}
+
+\subsection{Exo README}
+
+Nous avons commencé par entrer la commande : \texttt{frama-c -eva code/introduction.c}
+ 
+Valeurs initiales des variables globales :
+\begin{itemize}
+  \item \texttt{y = 0}
+  \item \texttt{z = 1}
+\end{itemize}
+
+Les valeurs après l'éxecution de la fonction f :
+\begin{itemize}
+  \item \texttt{y} appartient a {1, 3}
+\end{itemize}
+
+Les valeurs après l'éxecution de la fonction main :
+\begin{itemize}
+  \item \texttt{y = 4}
+  \item \texttt{z} appartient a {1, 3}
+\end{itemize}
+
+La boucle de \texttt{main} itère \texttt{y} de 0 a 3 (condition \texttt{y < 4}). A chaque iteration, \texttt{f(y)} est appelée, ce qui affecte \texttt{x+1} à la variable globale y avant de retourner cette valeur affectée a \texttt{z}. L'interaction entre la variable de boucle \texttt{y} et la modification de \texttt{y} dans \texttt{f} conduit à deux iterations effectives (\texttt{y=0} puis \texttt{y=2}). En fin de programme, \texttt{y} vaut 4 (valeur ayant mis fin à la boucle) et \texttt{z} appartient à {1, 3}, ce qui correspond aux deux valeurs que \texttt{z} a prises au fil des iterations. \\
+
+Nous souhaitons maintenant lancer une analyse sur le fichier code/introduction2.c pour trouver l'alarme qui a été levée et identifier le problème pour le corriger. L'alarme suivante est levée par EVA : \texttt{[eva:alarm] Warning: accessing out of bounds index. assert i < 10}.
+
+La boucle dans le code original itere \texttt{i} de 0 a 10 inclus (condition \texttt{i <= 10}), alors que le tableau \texttt{t} est déclaré avec 10 elements (indices valides : 0 a 9). L'accès a \texttt{t[10]} est un debordement de tableau. Il suffit donc de modifier \texttt{i <= 10} pour le remplacer par \texttt{i <= 9}.
+ 
+\begin{minted}{c}
+int i, t[10];
+
+void main(void) {
+    for (i=0; i<=9; i++){
+        t[i]=i;
+    }
+}
+\end{minted}
+
+Après avoir appliqué la correction, EVA ne lève plus aucune alarme sur ce fichier.
+\pagebreak
+
+\subsection{Exo 4b}
+
+% --------------------------------------------------------------
+%                     4b
+% --------------------------------------------------------------
+
+Nous avons ensuite executé le fichier \texttt{main.c} dans le dossier \texttt{/code/skein/} avec la commande \texttt{gcc *.c} et nous avons pu visualiser les valeurs affichées en sortie avec la commande \texttt{./a.out}. Les valeurs en sorties sont les suivantes :
+\begin{verbatim}
+  200
+  80
+  83
+  93
+  255
+  127
+  0
+  0
+\end{verbatim}
+Ces 8 valeurs sont les premiers octets du hachage Skein-256 appliqué au message "People of Earth, your attention, please" (complété par des zeros jusqu'a 80 caracteres).
+Les valeurs obtenues sont différentes des valeurs attendues qui sont 40, 234, 138, 230, 134, 120, 37, 35. \\
 
 
 % --------------------------------------------------------------
+%                     4b2
+% --------------------------------------------------------------
+Nous lançons la commande suivante : \\
+\texttt{frama-c -eva main.c >log} \\
+\texttt{grep "neither code nor specification" log} \\
 
-\section{}
+En sortie nous avons 4 messages d'avertissement pour les fonctions Skein dont le code source n'est pas fourni lors de l'analyse :
+\begin{verbatim}
+[kernel] Warning: Neither code nor specification for function Skein_256_Init,
+         generating default assigns.
+[kernel] Warning: Neither code nor specification for function Skein_256_Update,
+         generating default assigns.
+[kernel] Warning: Neither code nor specification for function Skein_256_Final,
+         generating default assigns.
+\end{verbatim}
 
-\subsection{}
+Pour corriger ces messages d'avertissements, il faut fournir tous les fichiers sources en entrant la commande suivante : \texttt{frama-c -eva *.c >log} \\
 
+% --------------------------------------------------------------
+%                     4b3
+% --------------------------------------------------------------
+Nous souhaitons maintenant identifier la partie d'initialisation des variables globales dans le fichier log.\\
+Nous avons alors pu identifier deux variables globales qui sont : \begin{itemize}
+  \item Le tableau \texttt{msg[]} de 80 octets.
+  \item La variable \texttt{Skein_Swap64_ONE} qui est initialisée à 1.
+\end{itemize}
 
+\pagebreak
 
 % --------------------------------------------------------------
 
 \section{Conclusion}
-
+Cette activité nous a permis d'avoir une première prise en main de Frama-C ainsi que du plugin EVA. Nous avons pu l'utiliser pour detecter des erreurs pouvant survenir lors de la compilation ainsi que lors de l'exécution des tests sur le code.
 
 
 % --- Biblio par .bib
